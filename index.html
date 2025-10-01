@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simplified Study Planner</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f5;
+            margin: 0;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 25px;
+        }
+
+        .inputs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        input, button {
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #dcdfe6;
+            font-size: 15px;
+        }
+
+        input[type="text"] {
+            flex: 2;
+        }
+        
+        input[type="date"] {
+            flex: 1;
+        }
+
+        button.add-btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s ease-in-out;
+        }
+        
+        button.add-btn:hover {
+            background-color: #2980b9;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin-top: 0;
+        }
+
+        .task-card {
+            background-color: #fafafa;
+            margin: 12px 0;
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease-in-out;
+        }
+
+        .task-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .task-card.completed {
+            text-decoration: line-through;
+            background-color: #f0f4f7;
+            color: #888;
+        }
+
+        .task-info {
+            flex-grow: 1;
+        }
+
+        .task-info b {
+            font-size: 16px;
+            color: #34495e;
+        }
+        .task-card.completed .task-info b {
+            color: #888;
+        }
+
+        .task-info small {
+            color: #a0a0a0;
+            display: block;
+            margin-top: 4px;
+        }
+
+        .actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            margin-left: 8px;
+            transition: color 0.2s;
+        }
+
+        .actions .complete-btn { color: #27ae60; }
+        .actions .complete-btn:hover { color: #2ecc71; }
+
+        .actions .delete-btn { color: #e74c3c; }
+        .actions .delete-btn:hover { color: #c0392b; }
+
+        .progress-container {
+            margin-top: 25px;
+            height: 12px;
+            background: #e9ecef;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0;
+            background: #2ecc71;
+            transition: width 0.4s ease-in-out;
+            border-radius: 6px;
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 14px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>✨ My Tasks</h1>
+
+        <div class="inputs">
+            <input type="text" id="taskInput" placeholder="Enter a new task...">
+            <input type="date" id="dateInput">
+            <button class="add-btn" onclick="addTask()">Add Task</button>
+        </div>
+
+        <ul id="taskList"></ul>
+
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-text" id="progressText">0% Complete</div>
+    </div>
+
+    <script>
+        const taskInput = document.getElementById("taskInput");
+        const dateInput = document.getElementById("dateInput");
+        const taskList = document.getElementById("taskList");
+        const progressBar = document.getElementById("progressBar");
+        const progressText = document.getElementById("progressText");
+
+        // Ask for notification permission
+        if ("Notification" in window) {
+            Notification.requestPermission();
+        }
+
+        window.onload = loadTasks;
+
+        function addTask() {
+            if (taskInput.value.trim() === "") return;
+
+            let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+            tasks.push({
+                text: taskInput.value,
+                deadline: dateInput.value || "No deadline",
+                completed: false,
+                reminded: false
+            });
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+
+            taskInput.value = "";
+            dateInput.value = "";
+            loadTasks();
+        }
+
+        function loadTasks() {
+            taskList.innerHTML = "";
+            let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+            tasks.forEach((task, index) => {
+                let li = document.createElement("li");
+                li.className = `task-card ${task.completed ? 'completed' : ''}`;
+                li.innerHTML = `
+                    <div class="task-info">
+                        <b>${task.text}</b>
+                        <small>Due: ${task.deadline}</small>
+                    </div>
+                    <div class="actions">
+                        <button class="complete-btn" onclick="toggleComplete(${index})">${task.completed ? '✅' : '✔️'}</button>
+                        <button class="delete-btn" onclick="deleteTask(${index})">🗑️</button>
+                    </div>
+                `;
+                taskList.appendChild(li);
+            });
+
+            updateProgress();
+        }
+
+        function toggleComplete(index) {
+            let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+            tasks[index].completed = !tasks[index].completed;
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+            loadTasks();
+        }
+
+        function deleteTask(index) {
+            let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+            tasks.splice(index, 1);
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+            loadTasks();
+        }
+
+        function updateProgress() {
+            let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+            if (tasks.length === 0) {
+                progressBar.style.width = "0%";
+                progressText.textContent = "0% Complete";
+                return;
+            }
+            let completed = tasks.filter(t => t.completed).length;
+            let percent = Math.round((completed / tasks.length) * 100);
+            progressBar.style.width = percent + "%";
+            progressText.textContent = percent + "% Complete";
+        }
+
+        // Reminder functionality (runs every minute)
+        setInterval(() => {
+            let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+            let today = new Date().toISOString().split("T")[0];
+
+            tasks.forEach((task, index) => {
+                if (!task.completed && !task.reminded && task.deadline === today) {
+                    showNotification("🔔 Reminder: " + task.text, "Your task is due today!");
+                    tasks[index].reminded = true;
+                    localStorage.setItem("tasks", JSON.stringify(tasks));
+                }
+            });
+        }, 60000); // 60 seconds
+
+        function showNotification(title, body) {
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification(title, { body: body });
+            }
+        }
+    </script>
+</body>
+</html>
